@@ -50,7 +50,9 @@ services:
     restart: unless-stopped
 
   mpd:
-    image: mpd
+    build:
+      context: ./mpd
+      dockerfile: Dockerfile
     container_name: cratelocal-mpd
     volumes:
       - ./media:/media:ro

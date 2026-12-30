@@ -1,0 +1,25 @@
+# Web framework & ASGI server (docs/04_Architecture.md, section 2.1)
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+
+# PostgreSQL async driver
+asyncpg>=0.28.0
+
+# MPD client
+python-mpd2>=3.1.0
+
+# Data validation & settings
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+
+# Structured logging
+structlog>=23.0.0
+
+# Server-Sent Events
+sse-starlette>=1.6.0
+
+# Jinja2 templates
+jinja2>=3.1.0
+
+# Env loading
+python-dotenv>=1.0.0

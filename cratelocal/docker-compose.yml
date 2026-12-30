@@ -1,0 +1,80 @@
+# CrateLocal — development stack (docs/04_Architecture.md, section 5.1)
+# Dev specifics:
+#   * ./backend is bind-mounted to /app so code edits apply without image rebuild
+#     (uvicorn --reload picks them up automatically)
+#   * ports published directly for browser access during development
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: cratelocal-db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+      POSTGRES_DB: cratelocal
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"   # dev: access DB from host tools
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cratelocal-backend
+    environment:
+      - DATABASE_URL=postgresql://app:${DB_APP_PASSWORD}@db/cratelocal
+      - AUTH_TOKEN=${AUTH_TOKEN}
+      - MPD_HOST=mpd
+      - MPD_PORT=6600
+      - PLUGIN_DB_URL=postgresql://plugin:${DB_PLUGIN_PASSWORD}@db/cratelocal
+      - MEDIA_DIR=/media
+      - PLAYLISTS_DIR=/playlists
+      - PLUGINS_DIR=/plugins
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./backend:/app                     # DEV: live code mount, no rebuild needed
+      - ./media:/media:ro                  # music collection (read-only)
+      - ./playlists:/playlists:rw          # generated .m3u8 playlists
+      - ./plugins:/plugins:ro              # user plugins (isolated subprocesses)
+    ports:
+      - "127.0.0.1:8000:8000"              # dev: direct access to FastAPI
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mpd:
+    image: mpd
+    container_name: cratelocal-mpd
+    volumes:
+      - ./media:/media:ro
+      - ./playlists:/playlists:rw
+      - ./mpd.conf:/etc/mpd.conf:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    container_name: cratelocal-proxy
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

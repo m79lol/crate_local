@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CrateLocal — Docker Stack Check</title>
+  <link rel="stylesheet" href="/static/css/smoke.css">
+</head>
+
+<body>
+  <main class="wrap">
+    <h1>🎵 CrateLocal <span class="sub">docker structure check</span></h1>
+    <p class="meta">Backend is up · Python {{ python }} · <a href="/api/health">/api/health (JSON)</a></p>
+
+    <section class="grid">
+      <div class="card {{ 'ok' if db.ok else 'bad' }}">
+        <h2>PostgreSQL (db)</h2>
+        {% if db.ok %}
+          <p class="badge ok">OK</p>
+          <ul>
+            <li><b>Version:</b> {{ db.version }}</li>
+            <li><b>Latency:</b> {{ db.latency_ms }} ms</li>
+            <li><b>Tracks table:</b>
+              {% if db.tracks is not none %}{{ db.tracks }} rows{% else %}not created yet (schema pending){% endif %}
+            </li>
+          </ul>
+        {% else %}
+          <p class="badge bad">FAIL</p>
+          <pre>{{ db.error }}</pre>
+        {% endif %}
+      </div>
+
+      <div class="card {{ 'ok' if mpd.ok else 'warn' }}">
+        <h2>MPD (mpd:6600)</h2>
+        {% if mpd.ok %}
+          <p class="badge ok">REACHABLE</p>
+          <ul>
+            <li><b>Latency:</b> {{ mpd.latency_ms }} ms</li>
+            <li><b>Greeting:</b> <code>{{ mpd.greeting }}</code></li>
+          </ul>
+        {% else %}
+          <p class="badge warn">NOT REACHABLE</p>
+          <pre>{{ mpd.error }}</pre>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Volumes</h2>
+        <table>
+          <tr><th>Mount</th><th>Path</th><th>Status</th></tr>
+          {% for name, v in volumes.items() %}
+          <tr>
+            <td>{{ name }}</td>
+            <td><code>{{ v.path }}</code></td>
+            <td>
+              {% if v.mounted %}<span class="badge ok">mounted</span>{% else %}<span class="badge bad">missing</span>{% endif %}
+              {% if v.writable is not none %}
+                {% if v.writable %}<span class="badge ok">writable</span>{% else %}<span class="badge bad">read-only</span>{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:1rem">
+      <h2>Live poll</h2>
+      <p>Auto-refreshes every 5&nbsp;s via <code>/api/health</code>. Last DB check:
+        <b data-poll="database.latency_ms">—</b> ms · Overall:
+        <b data-poll="overall">—</b></p>
+    </section>
+  </main>
+
+  <script>
+    // Poll JSON health endpoint and update badges without full reload.
+    setInterval(async () => {
+      try {
+        const r = await fetch('/api/health');
+        const d = await r.json();
+        document.querySelectorAll('[data-poll]').forEach(el => {
+          el.textContent = el.dataset.poll.split('.').reduce((o, k) => o?.[k], d) ?? '—';
+        });
+      } catch (e) { /* backend restarting */ }
+    }, 5000);
+  </script>
+</body>
+</html>

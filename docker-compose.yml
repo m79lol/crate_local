@@ -15,9 +15,9 @@ services:
       - db_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "127.0.0.1:5432:5432"   # dev: access DB from host tools
+      - "127.0.0.1:5433:5432"   # dev: access DB from host tools
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin"]
+      test: ["CMD-SHELL", "pg_isready -U admin -d cratelocal"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -49,18 +49,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  mpd:
-    build:
-      context: ./mpd
-      dockerfile: Dockerfile
-    container_name: cratelocal-mpd
-    volumes:
-      - ./media:/media:ro
-      - ./playlists:/playlists:rw
-      - ./mpd.conf:/etc/mpd.conf:ro
-    depends_on:
-      - backend
-    restart: unless-stopped
+#  mpd:
+#    image: tobi312/rpi-mpd:alpine
+#    container_name: cratelocal-mpd
+#    ports:
+#      - 6600:6600  # MPD Client
+#      - 8000:8000  # Stream
+#    volumes:
+#      - ./media:/var/lib/mpd/music:rw
+#      - ./playlists:/var/lib/mpd/playlists:rw
+#      - ./data:/var/lib/mpd/data:rw
+#      - ./mpd/mpd.conf:/etc/mpd.conf:rw
+#    devices:
+#      - "/dev/snd:/dev/snd"
+#    depends_on:
+#      - backend
+#    restart: unless-stopped
 
   proxy:
     image: caddy:2-alpine
